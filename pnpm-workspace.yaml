@@ -5,3 +5,7 @@ allowBuilds:
   protobufjs: false
   # Native regex used by firebase-tools only when available; it falls back to JavaScript.
   re2: false
+
+# firebase-tools depends on tar 7, which has high-severity advisories fixed only in 8.
+overrides:
+  tar: 8.1.5
