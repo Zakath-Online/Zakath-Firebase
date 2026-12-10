@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Clients get no access except joining the website waitlist (ADR 0012).
+// Clients get no access except joining the website waitlist (ADR 0012) and sending a
+// support request from the website contact form (ADR 0011).
 // Hawl and Diwan reach Firestore from their servers with a service account,
 // which these rules do not apply to (ADR 0010).
 service cloud.firestore {
@@ -8,6 +9,56 @@ service cloud.firestore {
 
     match /waitlist/{entryId} {
       allow create: if isValidWaitlistEntry(entryId, request.resource.data);
+    }
+
+    // A website request is a ticket plus its first message, written in one commit. The
+    // message's id equals the ticket's, and neither can be added to or changed afterwards.
+    match /tickets/{ticketId} {
+      allow create: if isUuid(ticketId)
+        && isValidWebsiteTicket(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/tickets/$(ticketId)/messages/$(ticketId));
+
+      match /messages/{messageId} {
+        allow create: if messageId == ticketId
+          && !exists(/databases/$(database)/documents/tickets/$(ticketId))
+          && getAfter(/databases/$(database)/documents/tickets/$(ticketId)).data.source == 'website'
+          && isValidWebsiteMessage(request.resource.data,
+               getAfter(/databases/$(database)/documents/tickets/$(ticketId)).data);
+      }
+    }
+
+    function isUuid(id) {
+      return id.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() <= 254
+        && email == email.lower().trim()
+        && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidWebsiteTicket(d) {
+      return d.keys().hasOnly(['uid', 'email', 'name', 'category', 'subject', 'status', 'source', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['uid', 'email', 'name', 'category', 'subject', 'status', 'source', 'createdAt', 'updatedAt'])
+        && d.uid == null
+        && isValidEmail(d.email)
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 100
+        && d.category in ['calculation', 'bug', 'account', 'data', 'complaint', 'other']
+        && d.subject is string && d.subject.size() >= 1 && d.subject.size() <= 120
+        && d.status == 'new'
+        && d.source == 'website'
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function isValidWebsiteMessage(m, ticket) {
+      return m.keys().hasOnly(['author', 'authorName', 'body', 'internal', 'createdAt'])
+        && m.keys().hasAll(['author', 'authorName', 'body', 'internal', 'createdAt'])
+        && m.author == 'user'
+        && m.authorName == ticket.name
+        && m.body is string && m.body.size() >= 1 && m.body.size() <= 5000
+        && m.internal == false
+        && m.createdAt == request.time;
     }
 
     function isValidWaitlistEntry(entryId, d) {
