@@ -1,0 +1,7 @@
+# Build scripts are blocked by default. Only packages listed here may run them.
+allowBuilds:
+  # Optional postinstall steps that the emulator and SDK do not need.
+  '@firebase/util': false
+  protobufjs: false
+  # Native regex used by firebase-tools only when available; it falls back to JavaScript.
+  re2: false

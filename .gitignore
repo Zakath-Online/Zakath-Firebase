@@ -1,0 +1,12 @@
+/node_modules
+/coverage
+*-debug.log*
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.firebase/
+.env*
+!.env.example
+# Service-account keys must never be committed.
+*service-account*.json
+*.pem
