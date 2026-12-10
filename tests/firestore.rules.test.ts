@@ -14,6 +14,7 @@ import {
   updateDoc,
   deleteDoc,
   Timestamp,
+  writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -82,16 +83,93 @@ describe('waitlist', () => {
   });
 });
 
+describe('website tickets', () => {
+  const ticketId = '5ca38474-514c-4d97-b2d4-7813b1a9f7c7';
+  const ticket = (overrides: Record<string, unknown> = {}) => ({
+    uid: null,
+    email: 'visitor@example.com',
+    name: 'Visitor',
+    category: 'complaint',
+    subject: 'Calculator question',
+    status: 'new',
+    source: 'website',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  });
+  const message = (overrides: Record<string, unknown> = {}) => ({
+    author: 'user',
+    authorName: 'Visitor',
+    body: 'Hello',
+    internal: false,
+    createdAt: serverTimestamp(),
+    ...overrides,
+  });
+  const submit = (t = ticket(), m = message(), id = ticketId, messageId = ticketId) => {
+    const db = visitor();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'tickets', id), t);
+    batch.set(doc(db, 'tickets', id, 'messages', messageId), m);
+    return batch.commit();
+  };
+
+  it('accepts a ticket and its first message together', async () => {
+    await assertSucceeds(submit());
+  });
+
+  it('rejects a ticket without its message, and a message without its ticket', async () => {
+    await assertFails(setDoc(doc(visitor(), 'tickets', ticketId), ticket()));
+    await assertFails(setDoc(doc(visitor(), 'tickets', ticketId, 'messages', ticketId), message()));
+  });
+
+  it('rejects adding a message to an existing ticket', async () => {
+    await assertSucceeds(submit());
+    const later = '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f';
+    await assertFails(setDoc(doc(visitor(), 'tickets', ticketId, 'messages', later), message()));
+    await assertFails(setDoc(doc(visitor(), 'tickets', ticketId, 'messages', ticketId), message()));
+  });
+
+  it.each([
+    ['a user id', ticket({ uid: 'u1' }), message()],
+    ['a status other than new', ticket({ status: 'resolved' }), message()],
+    ['an app source', ticket({ source: 'app' }), message()],
+    ['an unknown topic', ticket({ category: 'spam' }), message()],
+    ['an admin message', ticket(), message({ author: 'admin' })],
+    ['an internal note', ticket(), message({ internal: true })],
+    ['a different author name', ticket(), message({ authorName: 'Someone else' })],
+    ['an empty message', ticket(), message({ body: '' })],
+    ['a client-chosen time', ticket({ createdAt: Timestamp.fromMillis(0) }), message()],
+  ])('rejects %s', async (_label, t, m) => {
+    await assertFails(submit(t, m));
+  });
+
+  it('rejects a message id that differs from the ticket id', async () => {
+    await assertFails(
+      submit(ticket(), message(), ticketId, '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f'),
+    );
+  });
+
+  it('cannot be read by clients', async () => {
+    await assertSucceeds(submit());
+    await assertFails(getDoc(doc(visitor(), 'tickets', ticketId)));
+  });
+});
+
 describe('everything else', () => {
-  it.each(['users/u1', 'users/u1/holdings/h1', 'tickets/t1', 'adminAudit/a1', 'remindersSent/r1'])(
-    'denies signed-in and anonymous clients on %s',
-    async (path) => {
-      const owner = env.authenticatedContext('u1', { email_verified: true }).firestore();
-      const admin = env.authenticatedContext('a1', { admin: true }).firestore();
-      for (const db of [visitor(), owner, admin]) {
-        await assertFails(getDoc(doc(db, path)));
-        await assertFails(setDoc(doc(db, path), { x: 1 }));
-      }
-    },
-  );
+  it.each([
+    'users/u1',
+    'users/u1/holdings/h1',
+    'keys/u1',
+    'twoFactor/u1',
+    'tickets/t1',
+    'adminAudit/a1',
+    'remindersSent/r1',
+  ])('denies signed-in and anonymous clients on %s', async (path) => {
+    const owner = env.authenticatedContext('u1', { email_verified: true }).firestore();
+    const admin = env.authenticatedContext('a1', { admin: true }).firestore();
+    for (const db of [visitor(), owner, admin]) {
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(setDoc(doc(db, path), { x: 1 }));
+    }
+  });
 });
