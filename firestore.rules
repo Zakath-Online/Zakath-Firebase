@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Clients get no access except joining the website waitlist (ADR 0012).
+// Hawl and Diwan reach Firestore from their servers with a service account,
+// which these rules do not apply to (ADR 0010).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /waitlist/{entryId} {
+      allow create: if isValidWaitlistEntry(entryId, request.resource.data);
+    }
+
+    function isValidWaitlistEntry(entryId, d) {
+      return d.keys().hasAll(['name', 'email', 'consent', 'source', 'createdAt'])
+        && d.keys().hasOnly(['name', 'email', 'phone', 'consent', 'source', 'createdAt'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 100
+        && d.email is string && d.email.size() <= 254
+        && d.email == d.email.lower().trim()
+        && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        // The id is the hash of the email, so the same person cannot be added twice.
+        && entryId == hashing.sha256(d.email).toHexString().lower()
+        && (!('phone' in d) || (d.phone is string && d.phone.matches('^\\+?[0-9 ()-]{6,20}$')))
+        && d.consent == true
+        && d.source == 'website'
+        && d.createdAt == request.time;
+    }
+  }
+}
