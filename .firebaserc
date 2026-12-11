@@ -1,7 +1,7 @@
 {
   "projects": {
-    "default": "zakath-online-dev",
-    "dev": "zakath-online-dev",
-    "prod": "zakath-online-prod"
+    "default": "zakath-online-development",
+    "dev": "zakath-online-development",
+    "prod": "zakath-online-production"
   }
 }

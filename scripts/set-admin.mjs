@@ -2,7 +2,7 @@
 //
 // Usage:
 //   GOOGLE_APPLICATION_CREDENTIALS=path/to/service-account.json \
-//     pnpm set-admin <email> [--revoke] [--project zakath-online-prod]
+//     pnpm set-admin <email> [--revoke] [--project zakath-online-production]
 //
 // The person must already have signed in to Hawl or Diwan once and verified their email.
 import { initializeApp, applicationDefault } from 'firebase-admin/app';

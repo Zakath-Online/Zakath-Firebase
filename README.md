@@ -51,12 +51,12 @@ Done once by an owner. Everything stays on the free Spark plan; do not add a bil
 1. Sign in: `pnpm exec firebase login`.
 2. Create the two projects:
    ```sh
-   pnpm exec firebase projects:create zakath-online-dev --display-name "Zakath Online (dev)"
-   pnpm exec firebase projects:create zakath-online-prod --display-name "Zakath Online"
+   pnpm exec firebase projects:create zakath-online-development --display-name "Zakath Online (dev)"
+   pnpm exec firebase projects:create zakath-online-production --display-name "Zakath Online"
    ```
 3. Register the three web apps in each project:
    ```sh
-   for p in zakath-online-dev zakath-online-prod; do
+   for p in zakath-online-development zakath-online-production; do
      for app in "Website" "Hawl" "Diwan"; do
        pnpm exec firebase apps:create web "$app" --project "$p"
      done
@@ -70,7 +70,7 @@ Done once by an owner. Everything stays on the free Spark plan; do not add a bil
 5. Deploy the rules and indexes: `pnpm deploy:dev`, then `pnpm deploy:prod`.
 6. Make yourself an admin after signing in to Diwan once:
    ```sh
-   GOOGLE_APPLICATION_CREDENTIALS=~/keys/zakath-online-prod.json pnpm set-admin you@example.com --project zakath-online-prod
+   GOOGLE_APPLICATION_CREDENTIALS=~/keys/zakath-online-production.json pnpm set-admin you@example.com --project zakath-online-production
    ```
 
 ## Licence
